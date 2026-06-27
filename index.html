@@ -1,0 +1,288 @@
+
+<h2 class="sr-only" style="position:absolute;left:-9999px">全球宝石矿石分布地图，点击图例可筛选单种宝石产地</h2>
+<div style="position:relative;" id="map-wrap">
+  <div id="map" style="width:100%;background:transparent;"></div>
+  <div id="tooltip-box" style="position:absolute;background:var(--color-background-primary,#fff);border:0.5px solid var(--color-border-secondary,#ccc);border-radius:8px;padding:9px 13px;font-size:12px;color:var(--color-text-primary,#111);pointer-events:none;opacity:0;transition:opacity 0.15s;max-width:230px;z-index:20;line-height:1.7;top:0;left:0;"></div>
+</div>
+<div id="legend" style="display:flex;flex-wrap:wrap;gap:8px 16px;padding:12px 16px;border-top:0.5px solid var(--color-border-tertiary,#ddd);margin-top:2px;font-size:11.5px;color:var(--color-text-secondary,#666);"></div>
+<div style="padding:3px 16px 10px;font-size:10.5px;color:var(--color-text-tertiary,#aaa);" id="hint-text">点击下方图例查看单种宝石产地分布 · 点击地图空白处恢复全局视图</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script>
+const GEM_COLORS = {
+  "Aquamarine":"#5BC8F5","Tourmaline":"#F06292","Spessartine Garnet":"#FF8A65",
+  "Almandine Garnet":"#EF5350","Topaz":"#FFD54F","Chrome Diopside":"#66BB6A",
+  "Apatite":"#26C6DA","Amethyst":"#9575CD","Peridot":"#D4E157",
+  "Clear Quartz":"#E0E0E0","Spinel":"#F48FB1","Rose Quartz":"#FBAED2","Citrine":"#FFA726"
+};
+
+const DEPOSITS = [
+  {gem:"Aquamarine",loc:"Brazil (Minas Gerais)",lat:-18.5,lng:-44.5},
+  {gem:"Aquamarine",loc:"Pakistan",lat:30.0,lng:69.0},
+  {gem:"Aquamarine",loc:"Afghanistan",lat:33.0,lng:65.0},
+  {gem:"Aquamarine",loc:"Madagascar",lat:-18.9,lng:46.8},
+  {gem:"Aquamarine",loc:"Nigeria",lat:9.0,lng:8.0},
+  {gem:"Aquamarine",loc:"Mozambique",lat:-18.0,lng:35.0},
+  {gem:"Tourmaline",loc:"Brazil",lat:-15.0,lng:-47.0},
+  {gem:"Tourmaline",loc:"Afghanistan",lat:34.5,lng:63.0},
+  {gem:"Tourmaline",loc:"Mozambique",lat:-16.0,lng:37.0},
+  {gem:"Tourmaline",loc:"Nigeria",lat:10.5,lng:9.5},
+  {gem:"Tourmaline",loc:"Madagascar",lat:-20.0,lng:46.0},
+  {gem:"Tourmaline",loc:"United States (Maine)",lat:44.5,lng:-69.5},
+  {gem:"Tourmaline",loc:"United States (California)",lat:33.5,lng:-117.0},
+  {gem:"Spessartine Garnet",loc:"Namibia",lat:-22.0,lng:17.0},
+  {gem:"Spessartine Garnet",loc:"Nigeria",lat:11.5,lng:7.0},
+  {gem:"Spessartine Garnet",loc:"Mozambique",lat:-15.0,lng:39.0},
+  {gem:"Spessartine Garnet",loc:"Madagascar",lat:-22.5,lng:44.5},
+  {gem:"Spessartine Garnet",loc:"Brazil",lat:-20.0,lng:-43.5},
+  {gem:"Almandine Garnet",loc:"India",lat:21.0,lng:78.0},
+  {gem:"Almandine Garnet",loc:"Sri Lanka",lat:7.8,lng:80.7},
+  {gem:"Almandine Garnet",loc:"Brazil",lat:-13.0,lng:-50.0},
+  {gem:"Almandine Garnet",loc:"Madagascar",lat:-16.5,lng:47.5},
+  {gem:"Almandine Garnet",loc:"United States",lat:37.0,lng:-95.0},
+  {gem:"Topaz",loc:"Brazil (Minas Gerais)",lat:-20.5,lng:-42.0},
+  {gem:"Topaz",loc:"Pakistan",lat:35.5,lng:72.0},
+  {gem:"Topaz",loc:"Russia",lat:56.0,lng:60.0},
+  {gem:"Topaz",loc:"Sri Lanka",lat:8.5,lng:81.0},
+  {gem:"Topaz",loc:"Nigeria",lat:8.5,lng:10.5},
+  {gem:"Topaz",loc:"China",lat:30.0,lng:102.0},
+  {gem:"Chrome Diopside",loc:"Russia (Siberia)",lat:62.0,lng:110.0},
+  {gem:"Chrome Diopside",loc:"Pakistan",lat:36.0,lng:71.5},
+  {gem:"Chrome Diopside",loc:"Afghanistan",lat:35.5,lng:67.0},
+  {gem:"Chrome Diopside",loc:"Myanmar",lat:22.0,lng:96.0},
+  {gem:"Apatite",loc:"Brazil",lat:-16.0,lng:-46.5},
+  {gem:"Apatite",loc:"Madagascar",lat:-14.5,lng:49.0},
+  {gem:"Apatite",loc:"Mexico",lat:23.0,lng:-102.0},
+  {gem:"Apatite",loc:"Myanmar",lat:23.5,lng:97.0},
+  {gem:"Apatite",loc:"Russia",lat:68.0,lng:33.0},
+  {gem:"Apatite",loc:"Canada",lat:56.0,lng:-95.0},
+  {gem:"Amethyst",loc:"Brazil",lat:-27.0,lng:-53.0},
+  {gem:"Amethyst",loc:"Uruguay",lat:-31.5,lng:-55.0},
+  {gem:"Amethyst",loc:"Zambia",lat:-13.5,lng:28.5},
+  {gem:"Amethyst",loc:"Russia",lat:52.0,lng:104.0},
+  {gem:"Amethyst",loc:"South Korea",lat:36.0,lng:127.5},
+  {gem:"Peridot",loc:"Pakistan",lat:31.5,lng:73.0},
+  {gem:"Peridot",loc:"Myanmar",lat:25.0,lng:95.5},
+  {gem:"Peridot",loc:"China",lat:36.0,lng:104.0},
+  {gem:"Peridot",loc:"Arizona (USA)",lat:33.5,lng:-110.5},
+  {gem:"Peridot",loc:"Egypt",lat:24.0,lng:32.0},
+  {gem:"Clear Quartz",loc:"Brazil",lat:-22.0,lng:-46.0},
+  {gem:"Clear Quartz",loc:"Madagascar",lat:-19.5,lng:47.2},
+  {gem:"Clear Quartz",loc:"China",lat:27.0,lng:106.0},
+  {gem:"Clear Quartz",loc:"Switzerland",lat:46.8,lng:8.2},
+  {gem:"Clear Quartz",loc:"United States",lat:35.0,lng:-93.0},
+  {gem:"Spinel",loc:"Myanmar",lat:21.0,lng:97.5},
+  {gem:"Spinel",loc:"Sri Lanka",lat:6.9,lng:79.8},
+  {gem:"Spinel",loc:"Tanzania",lat:-6.0,lng:35.0},
+  {gem:"Spinel",loc:"Vietnam",lat:15.0,lng:108.0},
+  {gem:"Spinel",loc:"Madagascar",lat:-21.0,lng:48.0},
+  {gem:"Rose Quartz",loc:"Brazil",lat:-19.0,lng:-44.0},
+  {gem:"Rose Quartz",loc:"Madagascar",lat:-17.5,lng:44.8},
+  {gem:"Rose Quartz",loc:"India",lat:24.0,lng:75.0},
+  {gem:"Rose Quartz",loc:"South Africa",lat:-29.0,lng:26.0},
+  {gem:"Rose Quartz",loc:"Mozambique",lat:-17.5,lng:36.5},
+  {gem:"Citrine",loc:"Brazil",lat:-24.0,lng:-48.5},
+  {gem:"Citrine",loc:"Madagascar",lat:-23.5,lng:47.0},
+  {gem:"Citrine",loc:"Russia",lat:54.0,lng:56.0},
+  {gem:"Citrine",loc:"Bolivia",lat:-17.0,lng:-65.0},
+  {gem:"Citrine",loc:"Spain",lat:40.0,lng:-3.5},
+];
+
+const LABELS = [
+  {name:"Brazil",lat:-10.0,lng:-52.0},
+  {name:"Madagascar",lat:-19.0,lng:46.0},
+  {name:"Myanmar",lat:19.0,lng:96.5},
+  {name:"Pakistan",lat:33.0,lng:72.0},
+  {name:"Afghanistan",lat:33.8,lng:66.0},
+  {name:"Russia",lat:62.0,lng:90.0},
+  {name:"Nigeria",lat:8.0,lng:8.5},
+  {name:"Sri Lanka",lat:7.0,lng:80.8},
+  {name:"Mozambique",lat:-18.5,lng:36.0},
+  {name:"Tanzania",lat:-6.5,lng:35.5},
+  {name:"Vietnam",lat:14.0,lng:108.5},
+  {name:"China",lat:36.0,lng:100.0},
+  {name:"United States",lat:40.0,lng:-98.0},
+];
+
+const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+const W = 960, H = 500;
+let activeGem = null;
+
+const svg = d3.select('#map').append('svg')
+  .attr('viewBox', `0 0 ${W} ${H}`)
+  .attr('width','100%')
+  .attr('role','img')
+  .attr('aria-label','全球宝石分布地图');
+
+const projection = d3.geoNaturalEarth1().scale(153).translate([W/2, H/2]);
+const geoPath = d3.geoPath(projection);
+
+d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json').then(world => {
+
+  svg.append('rect').attr('width',W).attr('height',H).attr('fill','transparent')
+    .style('cursor','default')
+    .on('click', () => resetGem());
+
+  svg.append('path').datum({type:'Sphere'}).attr('d', geoPath)
+    .attr('fill','transparent').attr('stroke','none');
+
+  const landColor = isDark ? '#2a2d22' : '#cac5b8';
+  const borderColor = isDark ? '#3d4130' : '#ffffff';
+  const borderColorOuter = isDark ? '#3d4130' : '#b0aa9e';
+
+  svg.append('g').selectAll('path')
+    .data(topojson.feature(world, world.objects.countries).features)
+    .join('path')
+    .attr('d', geoPath)
+    .attr('fill', landColor)
+    .attr('stroke', borderColor)
+    .attr('stroke-width', 0.5)
+    .style('cursor','default')
+    .on('click', () => resetGem());
+
+  svg.append('path')
+    .datum(topojson.mesh(world, world.objects.countries, (a,b) => a !== b))
+    .attr('d', geoPath).attr('fill','none')
+    .attr('stroke', borderColorOuter).attr('stroke-width', 0.4)
+    .attr('pointer-events','none');
+
+  const labelG = svg.append('g').attr('id','country-labels').attr('pointer-events','none');
+  LABELS.forEach(lb => {
+    const [x,y] = projection([lb.lng, lb.lat]);
+    if(!x||!y) return;
+    labelG.append('text').attr('x',x).attr('y',y)
+      .attr('text-anchor','middle')
+      .attr('font-size','7.5px').attr('font-weight','500')
+      .attr('letter-spacing','0.05em')
+      .attr('fill', isDark ? 'rgba(255,255,255,0.38)' : 'rgba(255,255,255,0.75)')
+      .text(lb.name.toUpperCase());
+  });
+
+  const jitter = {};
+  const depositsWithPos = DEPOSITS.map(d => {
+    const key = `${Math.round(d.lat*2)},${Math.round(d.lng*2)}`;
+    jitter[key] = (jitter[key]||0)+1;
+    const offset = jitter[key];
+    const angle = (offset*137.5)*Math.PI/180;
+    const r_off = Math.floor((offset-1)/6)*7;
+    const jx = r_off>0 ? Math.cos(angle)*r_off : 0;
+    const jy = r_off>0 ? Math.sin(angle)*r_off : 0;
+    const [px,py] = projection([d.lng, d.lat]);
+    return {...d, px:px+jx, py:py+jy};
+  }).filter(d => d.px && d.py);
+
+  const tagG = svg.append('g').attr('id','tags').attr('pointer-events','none');
+  const dotG = svg.append('g').attr('id','dots');
+
+  const dots = dotG.selectAll('circle')
+    .data(depositsWithPos)
+    .join('circle')
+    .attr('cx', d=>d.px).attr('cy', d=>d.py)
+    .attr('r', 4.5)
+    .attr('fill', d=>GEM_COLORS[d.gem]||'#aaa')
+    .attr('stroke', d => {
+      const light=["Topaz","Clear Quartz","Rose Quartz","Peridot"].includes(d.gem);
+      return isDark?'rgba(0,0,0,0.4)':(light?'rgba(0,0,0,0.2)':'rgba(255,255,255,0.4)');
+    })
+    .attr('stroke-width', 0.7)
+    .attr('opacity', 0.9)
+    .style('cursor','default')
+    .style('pointer-events','none');
+
+  function showGem(gemName) {
+    activeGem = gemName;
+    const color = GEM_COLORS[gemName];
+
+    dots.attr('opacity', d => d.gem===gemName ? 1 : 0)
+        .attr('r', d => d.gem===gemName ? 6 : 4.5);
+
+    tagG.selectAll('*').remove();
+
+    depositsWithPos.filter(d=>d.gem===gemName).forEach(d => {
+      const g = tagG.append('g');
+      const dummy = g.append('text')
+        .attr('font-size','10px').attr('font-weight','500')
+        .attr('visibility','hidden').text(d.loc);
+      const bbox = dummy.node().getBBox();
+      dummy.remove();
+
+      const pad=5, bh=16, bw=bbox.width+pad*2;
+      let tx = d.px+11;
+      let ty = d.py-bh/2;
+      if(tx+bw > W-8) tx = d.px-bw-11;
+      if(ty < 4) ty=4;
+      if(ty+bh > H-4) ty=H-bh-4;
+
+      const lineX2 = tx + (d.px+11 > W-8 ? bw : 0);
+
+      g.append('line')
+        .attr('x1',d.px).attr('y1',d.py)
+        .attr('x2',lineX2).attr('y2',ty+bh/2)
+        .attr('stroke',color).attr('stroke-width',1).attr('opacity',0.55);
+
+      g.append('rect')
+        .attr('x',tx-pad).attr('y',ty)
+        .attr('width',bw).attr('height',bh)
+        .attr('rx',4)
+        .attr('fill',color).attr('opacity',0.93);
+
+      g.append('text')
+        .attr('x',tx).attr('y',ty+bh*0.68)
+        .attr('font-size','10px').attr('font-weight','500')
+        .attr('fill','#111').text(d.loc);
+    });
+
+    d3.select('#country-labels').attr('opacity',0);
+
+    document.querySelectorAll('#legend span[data-gem]').forEach(el => {
+      el.style.background = el.dataset.gem===gemName
+        ? (isDark?'rgba(255,255,255,0.12)':'rgba(0,0,0,0.08)')
+        : 'transparent';
+      el.style.outline = el.dataset.gem===gemName
+        ? `1.5px solid ${GEM_COLORS[gemName]}`
+        : 'none';
+    });
+  }
+
+  function resetGem() {
+    activeGem = null;
+    dots.attr('opacity',0.9).attr('r',4.5);
+    tagG.selectAll('*').remove();
+    d3.select('#country-labels').attr('opacity',1);
+    document.querySelectorAll('#legend span[data-gem]').forEach(el => {
+      el.style.background='transparent';
+      el.style.outline='none';
+    });
+  }
+
+  const legendEl = document.getElementById('legend');
+  Object.entries(GEM_COLORS).forEach(([gem, color]) => {
+    const span = document.createElement('span');
+    span.dataset.gem = gem;
+    span.style.cssText = 'display:flex;align-items:center;gap:5px;cursor:pointer;padding:3px 7px;border-radius:20px;transition:background 0.15s,outline 0.15s;outline:1.5px solid transparent;user-select:none;';
+    const dot = document.createElement('span');
+    dot.style.cssText = `width:10px;height:10px;border-radius:50%;background:${color};border:0.5px solid rgba(0,0,0,0.15);flex-shrink:0;transition:transform 0.15s;`;
+    const label = document.createElement('span');
+    label.textContent = gem;
+    span.appendChild(dot);
+    span.appendChild(label);
+
+    span.addEventListener('click', e => {
+      e.stopPropagation();
+      if(activeGem===gem) { resetGem(); }
+      else { showGem(gem); }
+    });
+
+    span.addEventListener('mouseenter', () => { dot.style.transform='scale(1.3)'; });
+    span.addEventListener('mouseleave', () => { dot.style.transform='scale(1)'; });
+
+    legendEl.appendChild(span);
+  });
+
+  document.getElementById('map-wrap').addEventListener('click', e => {
+    if(e.target.closest('#legend')) return;
+    resetGem();
+  });
+});
+</script>
